@@ -34,7 +34,54 @@ public class SoilMoistureMQTTClient {
      * Metoda pro spusteni klienta
      */
     public void start() {
+        try(MqttClient client = new MqttClient(BROKER, CLIENT_ID)){
+            MqttConnectOptions options = new MqttConnectOptions();
+            options.setCleanSession(true);
+            client.connect(options);
+            System.out.println("Connected to broker!");
 
+            client.subscribe(TOPIC_IN, (topic, msg) -> {
+                byte[] payload = msg.getBytes();
+                System.out.println("Message: " + new String(payload) + " from topic: " + topic);
+                if(new String(payload).equals(REQUEST_GET_HUMIDITY)){
+                    MqttMessage msg = new MqttMessage(humiditySensor.readRAWValue().getBytes());
+                    msg.setQos(0);
+                    msg.setRetained(false);
+                    client.publish(TOPIC_OUT, msg);
+                }
+
+                if(new String(payload).equals(REQUEST_GET_STATUS)){
+                    MqttMessage msg = new MqttMessage(irrigationSystem.isActive().getBytes());
+                    msg.setQos(0);
+                    msg.setRetained(false);
+                    client.publish(TOPIC_OUT, msg);
+                }
+
+                if(new String(payload).equals(REQUEST_START_IRRIGATION)){
+                    bool isActive = irrigationSystem.isActive();
+                    if(isActive){
+                    
+                    }
+                    MqttMessage msg = new MqttMessage();
+                    msg.setQos(0);
+                    msg.setRetained(false);
+                    client.publish(TOPIC_OUT, msg);
+                }
+                try{
+                    while(true){
+
+                    }
+                }catch(Exception e){
+
+                }
+            });
+
+            synchronized(client){
+                client.wait();
+            }
+        }catch(MqttException e){
+        
+        }
     }
 
 }
