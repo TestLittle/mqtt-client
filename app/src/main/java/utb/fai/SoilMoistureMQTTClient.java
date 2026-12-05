@@ -42,7 +42,7 @@ public class SoilMoistureMQTTClient {
             MqttConnectOptions options = new MqttConnectOptions();
             options.setCleanSession(true);
             client.connect(options);
-            System.out.println("Connected to broker!");
+            System.out.println("Connected to broker! " + Config.BROKER);
 
             client.subscribe(Config.TOPIC_IN, (topic, msg) -> {
                 MqttMessage mesg;
@@ -51,14 +51,14 @@ public class SoilMoistureMQTTClient {
                 System.out.println("Message: " + new String(payload) + " from topic: " + topic);
 
                 if(new String(payload).equals(Config.REQUEST_GET_HUMIDITY)){
-                    mesg = new MqttMessage(Float.toString(humiditySensor.readRAWValue()).getBytes());
+                    mesg = new MqttMessage(Config.RESPONSE_HUMIDITY + ";" + Float.toString(humiditySensor.readRAWValue()).getBytes());
                     mesg.setQos(0);
                     mesg.setRetained(false);
                     client.publish(Config.TOPIC_OUT, mesg);
                 }
 
                 if(new String(payload).equals(Config.REQUEST_GET_STATUS)){
-                    mesg = new MqttMessage(Boolean.toString(irrigationSystem.isActive()).getBytes());
+                    mesg = new MqttMessage(Config.RESPONSE_STATUS + ";" + Boolean.toString(irrigationSystem.isActive()).getBytes());
                     mesg.setQos(0);
                     mesg.setRetained(false);
                     client.publish(Config.TOPIC_OUT, mesg);
