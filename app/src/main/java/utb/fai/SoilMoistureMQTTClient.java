@@ -1,6 +1,10 @@
 package utb.fai;
 
 import org.eclipse.paho.client.mqttv3.MqttClient;
+import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
+import org.eclipse.paho.client.mqttv3.MqttException;
+import org.eclipse.paho.client.mqttv3.MqttMessage;
+
 import utb.fai.API.HumiditySensor;
 import utb.fai.API.IrrigationSystem;
 
@@ -34,38 +38,42 @@ public class SoilMoistureMQTTClient {
      * Metoda pro spusteni klienta
      */
     public void start() {
-        try(MqttClient client = new MqttClient(BROKER, CLIENT_ID)){
+        try{
+            client = new MqttClient(Config.BROKER, Config.CLIENT_ID);
             MqttConnectOptions options = new MqttConnectOptions();
             options.setCleanSession(true);
             client.connect(options);
             System.out.println("Connected to broker!");
 
-            client.subscribe(TOPIC_IN, (topic, msg) -> {
-                byte[] payload = msg.getBytes();
+            client.subscribe(Config.TOPIC_IN, (topic, msg) -> {
+                MqttMessage mesg;
+                String payld;
+                byte[] payload = msg.getPayload();
                 System.out.println("Message: " + new String(payload) + " from topic: " + topic);
-                if(new String(payload).equals(REQUEST_GET_HUMIDITY)){
-                    MqttMessage msg = new MqttMessage(humiditySensor.readRAWValue().getBytes());
-                    msg.setQos(0);
-                    msg.setRetained(false);
-                    client.publish(TOPIC_OUT, msg);
+
+                if(new String(payload).equals(Config.REQUEST_GET_HUMIDITY)){
+                    mesg = new MqttMessage(Float.toString(humiditySensor.readRAWValue()).getBytes());
+                    mesg.setQos(0);
+                    mesg.setRetained(false);
+                    client.publish(Config.TOPIC_OUT, mesg);
                 }
 
-                if(new String(payload).equals(REQUEST_GET_STATUS)){
-                    MqttMessage msg = new MqttMessage(irrigationSystem.isActive().getBytes());
-                    msg.setQos(0);
-                    msg.setRetained(false);
-                    client.publish(TOPIC_OUT, msg);
+                if(new String(payload).equals(Config.REQUEST_GET_STATUS)){
+                    mesg = new MqttMessage(Boolean.toString(irrigationSystem.isActive()).getBytes());
+                    mesg.setQos(0);
+                    mesg.setRetained(false);
+                    client.publish(Config.TOPIC_OUT, mesg);
                 }
 
-                if(new String(payload).equals(REQUEST_START_IRRIGATION)){
-                    bool isActive = irrigationSystem.isActive();
+                if(new String(payload).equals(Config.REQUEST_START_IRRIGATION)){
+                    boolean isActive = irrigationSystem.isActive();
                     if(isActive){
                     
                     }
-                    MqttMessage msg = new MqttMessage();
-                    msg.setQos(0);
-                    msg.setRetained(false);
-                    client.publish(TOPIC_OUT, msg);
+                    mesg = new MqttMessage();
+                    mesg.setQos(0);
+                    mesg.setRetained(false);
+                    client.publish(Config.TOPIC_OUT, msg);
                 }
                 try{
                     while(true){
@@ -81,6 +89,8 @@ public class SoilMoistureMQTTClient {
             }
         }catch(MqttException e){
         
+        } catch (InterruptedException e) {
+            e.printStackTrace();
         }
     }
 
