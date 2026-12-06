@@ -22,5 +22,8 @@ public class Config {
     public static final String RESPONSE_HUMIDITY = "humidity";
     public static final String RESPONSE_STATUS = "status";
     public static final String RESPONSE_FAULT = "fault";
-
+    public static final String RESPONSE_HUMIDITY_SENSOR = "HUMIDITY_SENSOR";
+    public static final String RESPONSE_IRRIGATION_SYSTEM = "IRRIGATION_SYSTEM";
+    public static final String RESPONSE_IRRIGATION_ON = "irrigation_on";
+    public static final String RESPONSE_IRRIGATION_OFF = "irrigation_off";
 }
