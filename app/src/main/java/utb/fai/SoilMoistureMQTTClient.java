@@ -56,11 +56,6 @@ public class SoilMoistureMQTTClient {
             client.connect(options);
             System.out.println("Connected to broker! " + Config.BROKER);
 
-            client.subscribe(Config.TOPIC_IN, (topic, msg) -> {
-                byte[] payload = msg.getPayload();
-                System.out.println("Message: " + new String(payload) + " from topic: " + topic);            
-            });
-
             Thread tAutomatic10s = new Thread(){
                 public void run(){
                     while(true){
@@ -206,6 +201,8 @@ public class SoilMoistureMQTTClient {
 
             tAutomatic10s.start();
             tAutomatic10s.join();
+
+            client.subscribe(Config.TOPIC_IN);
 
             synchronized(client){
                 client.wait();
