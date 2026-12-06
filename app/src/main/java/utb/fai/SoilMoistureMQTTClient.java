@@ -80,7 +80,8 @@ public class SoilMoistureMQTTClient {
             client.setCallback(new MqttCallback() {
                 @Override 
                 public void messageArrived(String topic, MqttMessage message){
-                    MqttMessage response;
+                    executorService.submit(() -> {
+                        MqttMessage response;
                     String payload = new String(message.getPayload());
                     
                     if(payload.equals(Config.REQUEST_GET_HUMIDITY)){
@@ -186,6 +187,7 @@ public class SoilMoistureMQTTClient {
                             }
                         }
                     }
+                    }); 
                 }
 
                 @Override
