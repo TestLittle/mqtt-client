@@ -40,7 +40,7 @@ public class SoilMoistureMQTTClient {
      * Metoda pro spusteni klienta
      */
     public void start() {
-        try(MqttClient client = new MqttClient(Config.BROKER, Config.CLIENT_ID)){
+        try(MqttClient client = new MqttClient("tcp://localhost:1883", "mqtt-client")){
             MqttConnectOptions options = new MqttConnectOptions();
             options.setCleanSession(true);
             System.out.println("Connecting to broker...");
