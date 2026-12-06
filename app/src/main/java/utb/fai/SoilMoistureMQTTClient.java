@@ -43,6 +43,7 @@ public class SoilMoistureMQTTClient {
         try(MqttClient client = new MqttClient(Config.BROKER, Config.CLIENT_ID)){
             MqttConnectOptions options = new MqttConnectOptions();
             options.setCleanSession(true);
+            System.out.println("Connecting to broker...");
             client.connect(options);
             System.out.println("Connected to broker! " + Config.BROKER);
 
@@ -50,7 +51,7 @@ public class SoilMoistureMQTTClient {
                 byte[] payload = msg.getPayload();
                 System.out.println("Message: " + new String(payload) + " from topic: " + topic);            
             });
-            
+
             Thread t = new Thread(){
                 public void run(){
                     while(true){
@@ -109,7 +110,6 @@ public class SoilMoistureMQTTClient {
                             e.printStackTrace();
                         }
                     }
-
                 }
 
                 @Override
