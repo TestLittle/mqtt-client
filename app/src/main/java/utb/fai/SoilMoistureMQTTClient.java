@@ -23,7 +23,7 @@ import utb.fai.API.IrrigationSystem;
 public class SoilMoistureMQTTClient {
 
     // MQTT klient pro komunikaci s brokerem
-    //private MqttClient client;
+    private MqttClient client;
 
     // API pro senzory a zavlazovaci system
     private HumiditySensor humiditySensor;
@@ -49,7 +49,8 @@ public class SoilMoistureMQTTClient {
      */
     public void start() {
         executorService = Executors.newFixedThreadPool(4);
-        try(MqttClient client = new MqttClient(Config.BROKER, Config.CLIENT_ID)){
+        try{
+            client = new MqttClient(Config.BROKER, Config.CLIENT_ID);
             MqttConnectOptions options = new MqttConnectOptions();
             options.setCleanSession(true);
             System.out.println("Connecting to broker...");
