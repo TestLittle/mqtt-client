@@ -1,8 +1,8 @@
 package utb.fai;
 
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken;
@@ -29,7 +29,7 @@ public class SoilMoistureMQTTClient {
     private HumiditySensor humiditySensor;
     private IrrigationSystem irrigationSystem;
 
-    private ExecutorService executorService;
+    private ScheduledExecutorService executorService;
     private Future<?> irrigationTask;
 
     /**
@@ -48,7 +48,7 @@ public class SoilMoistureMQTTClient {
      * Metoda pro spusteni klienta
      */
     public void start() {
-        executorService = Executors.newFixedThreadPool(4);
+        executorService = Executors.newScheduledThreadPool(2);
         try(MqttClient client = new MqttClient(Config.BROKER, Config.CLIENT_ID)){
             MqttConnectOptions options = new MqttConnectOptions();
             options.setCleanSession(true);
@@ -57,26 +57,22 @@ public class SoilMoistureMQTTClient {
             client.connect(options);
             System.out.println("Connected to broker! " + Config.BROKER);
 
-            Thread tAutomatic10s = new Thread(){
-                public void run(){
-                    while(true){
-                        MqttMessage msg;
-                        if(humiditySensor.hasFault()){
-                            msg = new MqttMessage((Config.RESPONSE_FAULT + ";" + Config.RESPONSE_HUMIDITY_SENSOR).getBytes());
-                        }else{
-                            msg = new MqttMessage((Config.RESPONSE_HUMIDITY + ";" + Float.toString(humiditySensor.readRAWValue())).getBytes());
-                        }
-                        try {
-                            client.publish(Config.TOPIC_OUT, msg);
-                        } catch (MqttException e) {
-                        }
-                        try {
-                            Thread.sleep(10000);
-                        } catch (InterruptedException e) {
-                        }
+            executorService.scheduleAtFixedRate(() -> {
+                MqttMessage msg;
+                    if(humiditySensor.hasFault()){
+                        msg = new MqttMessage((Config.RESPONSE_FAULT + ";" + Config.RESPONSE_HUMIDITY_SENSOR).getBytes());
+                    }else{
+                        msg = new MqttMessage((Config.RESPONSE_HUMIDITY + ";" + Float.toString(humiditySensor.readRAWValue())).getBytes());
                     }
-                }
-            };
+                    try {
+                        client.publish(Config.TOPIC_OUT, msg);
+                    } catch (MqttException e) {
+                    }
+                    try {
+                        Thread.sleep(10000);
+                    } catch (InterruptedException e) {
+                    }
+            }, 0, 10, TimeUnit.SECONDS);
 
             client.setCallback(new MqttCallback() {
                 @Override 
@@ -132,25 +128,10 @@ public class SoilMoistureMQTTClient {
                         boolean isActive = irrigationSystem.isActive();
                         if(isActive){
                             if(irrigationTask != null && !irrigationTask.isDone()){
-                                irrigationTask.cancel(true);
+                                irrigationTask.cancel(false);
                             }
                         }else{
-                            irrigationTask = executorService.submit(() -> {
-                                irrigationSystem.activate();
-                                while(true){
-                                    MqttMessage msg = new MqttMessage((Config.RESPONSE_STATUS + ";" + Boolean.toString(irrigationSystem.isActive())).getBytes());
-                                    try {
-                                        client.publish(Config.TOPIC_OUT, msg);
-                                    } catch (MqttException e) {
-                                    }
-                                    try {
-                                        TimeUnit.SECONDS.sleep(30);
-                                        irrigationSystem.deactivate();
-                                    } catch (InterruptedException e) {
-                                        System.out.println("Irrigation timer reset!");
-                                    }
-                                }
-                            });
+                            irrigationSystem.activate();
                             response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_ON).getBytes());
                             response.setQos(0);
                             response.setRetained(false);
@@ -159,6 +140,17 @@ public class SoilMoistureMQTTClient {
                             } catch (MqttException e) {
                                 e.printStackTrace();
                             }
+                            
+                            irrigationTask = executorService.schedule(() -> {
+                                irrigationSystem.deactivate();
+                                MqttMessage msg = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
+                                msg.setQos(0);
+                                msg.setRetained(false);
+                                try {
+                                    client.publish(Config.TOPIC_OUT, msg);
+                                } catch (MqttException e) {
+                                }
+                            }, 30, TimeUnit.SECONDS);
                         }
                     }
 
@@ -176,7 +168,6 @@ public class SoilMoistureMQTTClient {
                         }
                         boolean isActive = irrigationSystem.isActive();
                         if(isActive){
-                            executorService.shutdownNow();
                             response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_ON).getBytes());
                             response.setQos(0);
                             response.setRetained(false);
@@ -199,10 +190,7 @@ public class SoilMoistureMQTTClient {
                     throw new UnsupportedOperationException("Unimplemented method 'deliveryComplete'");
                 }
             });
-
-            tAutomatic10s.start();
-            tAutomatic10s.join();
-
+            
             client.subscribe(Config.TOPIC_IN);
 
             synchronized(client){
