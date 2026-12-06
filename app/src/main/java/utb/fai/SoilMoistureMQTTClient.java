@@ -52,6 +52,7 @@ public class SoilMoistureMQTTClient {
         try(MqttClient client = new MqttClient(Config.BROKER, Config.CLIENT_ID)){
             MqttConnectOptions options = new MqttConnectOptions();
             options.setCleanSession(true);
+            options.setAutomaticReconnect(true);
             System.out.println("Connecting to broker...");
             client.connect(options);
             System.out.println("Connected to broker! " + Config.BROKER);
@@ -80,8 +81,7 @@ public class SoilMoistureMQTTClient {
             client.setCallback(new MqttCallback() {
                 @Override 
                 public void messageArrived(String topic, MqttMessage message){
-                    executorService.submit(() -> {
-                        MqttMessage response;
+                    MqttMessage response;
                     String payload = new String(message.getPayload());
                     
                     if(payload.equals(Config.REQUEST_GET_HUMIDITY)){
@@ -187,7 +187,6 @@ public class SoilMoistureMQTTClient {
                             }
                         }
                     }
-                    }); 
                 }
 
                 @Override
