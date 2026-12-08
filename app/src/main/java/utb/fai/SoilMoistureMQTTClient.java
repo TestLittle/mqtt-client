@@ -132,6 +132,17 @@ public class SoilMoistureMQTTClient {
                             }
                         }else{
                             irrigationSystem.activate();
+                            if(irrigationSystem.hasFault()){
+                                response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
+                                response.setQos(1);
+                                response.setRetained(false);
+                                try {
+                                    client.publish(Config.TOPIC_OUT, response);
+                                } catch (MqttException e) {
+                                    e.printStackTrace();
+                                }
+                                return;
+                            }
                             response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_ON).getBytes());
                             response.setQos(0);
                             response.setRetained(false);
@@ -143,6 +154,17 @@ public class SoilMoistureMQTTClient {
                             
                             irrigationTask = executorService.schedule(() -> {
                                 irrigationSystem.deactivate();
+                                if(irrigationSystem.hasFault()){
+                                    response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
+                                    response.setQos(1);
+                                    response.setRetained(false);
+                                    try {
+                                        client.publish(Config.TOPIC_OUT, response);
+                                    } catch (MqttException e) {
+                                        e.printStackTrace();
+                                    }
+                                    return;
+                                }
                                 MqttMessage msg = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
                                 msg.setQos(0);
                                 msg.setRetained(false);
