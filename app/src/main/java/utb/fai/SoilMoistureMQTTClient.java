@@ -60,11 +60,11 @@ public class SoilMoistureMQTTClient {
 
             executorService.scheduleAtFixedRate(() -> {
                 MqttMessage msg;
-
+                float humidity = humiditySensor.readRAWValue();
                 if(humiditySensor.hasFault()){
                     msg = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.HUMIDITY_SENSOR_FAULT).getBytes());
                 }else{
-                    msg = new MqttMessage((Config.RESPONSE_HUMIDITY + ";" + Float.toString(humiditySensor.readRAWValue())).getBytes());
+                    msg = new MqttMessage((Config.RESPONSE_HUMIDITY + ";" + Float.toString(humidity)).getBytes());
                 }
 
                 try {
@@ -158,7 +158,8 @@ public class SoilMoistureMQTTClient {
 
                     if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
                         if(irrigationTask != null && !irrigationTask.isDone()){
-                            executorService.shutdownNow();
+                            irrigationTask.cancel(false);
+                            irrigationTask = null;
                         }
                         if(irrigationSystem.hasFault()){
                             publishIrrigationFaultMessage(client);
