@@ -18,8 +18,10 @@ public class HumiditySensorSimulation implements HumiditySensor {
 
     @Override
     public float readRAWValue() {
-        if (hasFault)
+        if (hasFault){
+            hasFault = true;
             return -1;
+        }
         float rnd = this.simulation.getRandom().nextFloat();
         System.out.println(rnd);
         if (rnd < faultProbability) {
