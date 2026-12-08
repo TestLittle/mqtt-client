@@ -62,7 +62,7 @@ public class SoilMoistureMQTTClient {
                 MqttMessage msg;
 
                 if(humiditySensor.hasFault()){
-                    msg = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
+                    msg = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.HUMIDITY_SENSOR_FAULT).getBytes());
                 }else{
                     msg = new MqttMessage((Config.RESPONSE_HUMIDITY + ";" + Float.toString(humiditySensor.readRAWValue())).getBytes());
                 }
