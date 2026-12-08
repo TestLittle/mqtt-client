@@ -158,26 +158,29 @@ public class SoilMoistureMQTTClient {
 
                     if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
                         if(irrigationTask != null && !irrigationTask.isDone()){
-                            irrigationTask.cancel(true);
+                            executorService.shutdownNow();
                         }
                         if(irrigationSystem.hasFault()){
                             publishIrrigationFaultMessage(client);
                             return;
                         }
 
-                        irrigationTask = null;
-                        irrigationSystem.deactivate();
-                        if(irrigationSystem.hasFault()){
-                            publishIrrigationFaultMessage(client);
-                            return;
-                        }
-                        response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
-                        response.setQos(0);
-                        response.setRetained(false);
-                        try {
-                            client.publish(Config.TOPIC_OUT, response);
-                        } catch (MqttException e) {
-                            e.printStackTrace();
+                        boolean isActive = irrigationSystem.isActive();
+                        if(isActive){
+                            irrigationTask = null;
+                            irrigationSystem.deactivate();
+                            if(irrigationSystem.hasFault()){
+                                publishIrrigationFaultMessage(client);
+                                return;
+                            }
+                            response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
+                            response.setQos(0);
+                            response.setRetained(false);
+                            try {
+                                client.publish(Config.TOPIC_OUT, response);
+                            } catch (MqttException e) {
+                                e.printStackTrace();
+                            }
                         }
                     }
                 }
