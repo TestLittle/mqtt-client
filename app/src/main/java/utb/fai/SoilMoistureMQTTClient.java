@@ -157,6 +157,9 @@ public class SoilMoistureMQTTClient {
                     }
 
                     if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
+                        if(irrigationTask != null && !irrigationTask.isDone()){
+                            irrigationTask.cancel(false);
+                        }
                         if(irrigationSystem.hasFault()){
                             publishIrrigationFaultMessage(client);
                             return;
@@ -164,9 +167,6 @@ public class SoilMoistureMQTTClient {
 
                         boolean isActive = irrigationSystem.isActive();
                         if(isActive){
-                            if(irrigationTask != null && !irrigationTask.isDone()){
-                                irrigationTask.cancel(false);
-                            }
                             irrigationTask = null;
                             irrigationSystem.deactivate();
                             if(irrigationSystem.hasFault()){
