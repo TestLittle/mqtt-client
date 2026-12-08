@@ -48,7 +48,7 @@ public class SoilMoistureMQTTClient {
      * Metoda pro spusteni klienta
      */
     public void start() {
-        executorService = Executors.newScheduledThreadPool(2);
+        executorService = Executors.newScheduledThreadPool(4);
         try(MqttClient client = new MqttClient(Config.BROKER, Config.CLIENT_ID)){
             MqttConnectOptions options = new MqttConnectOptions();
             options.setCleanSession(true);
@@ -59,19 +59,18 @@ public class SoilMoistureMQTTClient {
 
             executorService.scheduleAtFixedRate(() -> {
                 MqttMessage msg;
-                    if(humiditySensor.hasFault()){
-                        msg = new MqttMessage((Config.RESPONSE_FAULT + ";" + Config.RESPONSE_HUMIDITY_SENSOR).getBytes());
-                    }else{
-                        msg = new MqttMessage((Config.RESPONSE_HUMIDITY + ";" + Float.toString(humiditySensor.readRAWValue())).getBytes());
-                    }
-                    try {
-                        client.publish(Config.TOPIC_OUT, msg);
-                    } catch (MqttException e) {
-                    }
-                    try {
-                        Thread.sleep(10000);
-                    } catch (InterruptedException e) {
-                    }
+
+                if(humiditySensor.hasFault()){
+                    msg = new MqttMessage((Config.RESPONSE_FAULT + ";" + Config.RESPONSE_HUMIDITY_SENSOR).getBytes());
+                }else{
+                    msg = new MqttMessage((Config.RESPONSE_HUMIDITY + ";" + Float.toString(humiditySensor.readRAWValue())).getBytes());
+                }
+
+                try {
+                    client.publish(Config.TOPIC_OUT, msg);
+                } catch (MqttException e) {
+                    e.printStackTrace();
+                }
             }, 0, 10, TimeUnit.SECONDS);
 
             client.setCallback(new MqttCallback() {
@@ -98,7 +97,7 @@ public class SoilMoistureMQTTClient {
                     if(payload.equals(Config.REQUEST_GET_STATUS)){
                         byte[] status;
                         if(irrigationSystem.hasFault()){
-                            status = (Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_SYSTEM).getBytes();
+                            status = (Config.RESPONSE_FAULT + ";" + Config.RESPONSE_IRRIGATION_SYSTEM).getBytes();
                         }else{
                             status = (Config.RESPONSE_STATUS + ";" + (irrigationSystem.isActive() ? Config.RESPONSE_IRRIGATION_ON : Config.RESPONSE_IRRIGATION_OFF)).getBytes();
                         }
@@ -156,7 +155,7 @@ public class SoilMoistureMQTTClient {
 
                     if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
                         if(irrigationSystem.hasFault()){
-                            response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_SYSTEM).getBytes());
+                            response = new MqttMessage((Config.RESPONSE_FAULT + ";" + Config.RESPONSE_IRRIGATION_SYSTEM).getBytes());
                             response.setQos(1);
                             response.setRetained(false);
                             try {
@@ -182,12 +181,12 @@ public class SoilMoistureMQTTClient {
 
                 @Override
                 public void connectionLost(Throwable cause) {
-                    throw new UnsupportedOperationException("Unimplemented method 'connectionLost'");
+                    System.out.println("MQTT connection lost: " + cause);
                 }
 
                 @Override
                 public void deliveryComplete(IMqttDeliveryToken token) {
-                    throw new UnsupportedOperationException("Unimplemented method 'deliveryComplete'");
+                    System.out.println("The message couldn't be delivered.");
                 }
             });
             
@@ -197,7 +196,7 @@ public class SoilMoistureMQTTClient {
                 client.wait();
             }
         }catch(MqttException e){
-        
+        e.printStackTrace();
         } catch (InterruptedException e) {
             e.printStackTrace();
         }finally{
