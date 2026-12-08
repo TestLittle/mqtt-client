@@ -165,6 +165,10 @@ public class SoilMoistureMQTTClient {
                         boolean isActive = irrigationSystem.isActive();
                         if(isActive){
                             irrigationSystem.deactivate();
+                            if(irrigationSystem.hasFault()){
+                                publishIrrigationFaultMessage(client);
+                                return;
+                            }
                             response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
                             response.setQos(0);
                             response.setRetained(false);
