@@ -158,13 +158,13 @@ public class SoilMoistureMQTTClient {
 
                     if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
                         if(irrigationTask != null && !irrigationTask.isDone()){
-                            irrigationTask.cancel(false);
+                            irrigationTask.cancel(true);
                         }
                         if(irrigationSystem.hasFault()){
                             publishIrrigationFaultMessage(client);
                             return;
                         }
-                        
+
                         irrigationTask = null;
                         irrigationSystem.deactivate();
                         if(irrigationSystem.hasFault()){
