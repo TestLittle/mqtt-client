@@ -113,7 +113,7 @@ public class SoilMoistureMQTTClient {
 
                     if(payload.equals(Config.REQUEST_START_IRRIGATION)){
                         if(irrigationSystem.hasFault()){
-                            response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_SYSTEM).getBytes());
+                            response = new MqttMessage((Config.RESPONSE_FAULT + ";" + Config.RESPONSE_IRRIGATION_SYSTEM).getBytes());
                             response.setQos(1);
                             response.setRetained(false);
                             try {
@@ -165,9 +165,11 @@ public class SoilMoistureMQTTClient {
                             }
                             return;
                         }
+
                         boolean isActive = irrigationSystem.isActive();
                         if(isActive){
-                            response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_ON).getBytes());
+                            irrigationSystem.deactivate();
+                            response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
                             response.setQos(0);
                             response.setRetained(false);
                             try {
@@ -186,7 +188,7 @@ public class SoilMoistureMQTTClient {
 
                 @Override
                 public void deliveryComplete(IMqttDeliveryToken token) {
-                    System.out.println("The message couldn't be delivered.");
+                    System.out.println("The message was delivered.");
                 }
             });
             
