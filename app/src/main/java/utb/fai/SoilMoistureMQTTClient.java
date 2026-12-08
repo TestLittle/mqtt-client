@@ -14,6 +14,7 @@ import org.eclipse.paho.client.mqttv3.MqttMessage;
 
 import utb.fai.API.HumiditySensor;
 import utb.fai.API.IrrigationSystem;
+import utb.fai.Types.FaultType;
 
 /**
  * Trida MQTT klienta pro mereni vhlkosti pudy a rizeni zavlazovaciho systemu. 
@@ -61,7 +62,7 @@ public class SoilMoistureMQTTClient {
                 MqttMessage msg;
 
                 if(humiditySensor.hasFault()){
-                    msg = new MqttMessage((Config.RESPONSE_FAULT + ";" + Config.RESPONSE_HUMIDITY_SENSOR).getBytes());
+                    msg = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
                 }else{
                     msg = new MqttMessage((Config.RESPONSE_HUMIDITY + ";" + Float.toString(humiditySensor.readRAWValue())).getBytes());
                 }
@@ -81,7 +82,7 @@ public class SoilMoistureMQTTClient {
                     
                     if(payload.equals(Config.REQUEST_GET_HUMIDITY)){
                         if(humiditySensor.hasFault()){
-                            response = new MqttMessage((Config.RESPONSE_FAULT + ";" + Config.RESPONSE_HUMIDITY_SENSOR).getBytes());
+                            response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
                         }else{
                             response = new MqttMessage((Config.RESPONSE_HUMIDITY + ";" + Float.toString(humiditySensor.readRAWValue())).getBytes());
                         }
@@ -97,7 +98,7 @@ public class SoilMoistureMQTTClient {
                     if(payload.equals(Config.REQUEST_GET_STATUS)){
                         byte[] status;
                         if(irrigationSystem.hasFault()){
-                            status = (Config.RESPONSE_FAULT + ";" + Config.RESPONSE_IRRIGATION_SYSTEM).getBytes();
+                            status = (Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes();
                         }else{
                             status = (Config.RESPONSE_STATUS + ";" + (irrigationSystem.isActive() ? Config.RESPONSE_IRRIGATION_ON : Config.RESPONSE_IRRIGATION_OFF)).getBytes();
                         }
@@ -113,7 +114,7 @@ public class SoilMoistureMQTTClient {
 
                     if(payload.equals(Config.REQUEST_START_IRRIGATION)){
                         if(irrigationSystem.hasFault()){
-                            response = new MqttMessage((Config.RESPONSE_FAULT + ";" + Config.RESPONSE_IRRIGATION_SYSTEM).getBytes());
+                            response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
                             response.setQos(1);
                             response.setRetained(false);
                             try {
@@ -155,7 +156,7 @@ public class SoilMoistureMQTTClient {
 
                     if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
                         if(irrigationSystem.hasFault()){
-                            response = new MqttMessage((Config.RESPONSE_FAULT + ";" + Config.RESPONSE_IRRIGATION_SYSTEM).getBytes());
+                            response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
                             response.setQos(1);
                             response.setRetained(false);
                             try {
@@ -168,6 +169,9 @@ public class SoilMoistureMQTTClient {
 
                         boolean isActive = irrigationSystem.isActive();
                         if(isActive){
+                            if(irrigationTask != null && !irrigationTask.isDone()){
+                                irrigationTask.cancel(false);
+                            }
                             irrigationSystem.deactivate();
                             response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
                             response.setQos(0);
