@@ -3,7 +3,6 @@ package utb.fai;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken;
@@ -32,7 +31,8 @@ public class SoilMoistureMQTTClient {
     private IrrigationSystem irrigationSystem;
 
     private ScheduledExecutorService executorService;
-    private ScheduledFuture<?> irrigationTask;
+    private Future<?> irrigationTask;
+    private final Object irrigationLock = new Object();
 
     /**
      * Vytvori instacni tridy MQTT klienta pro mereni vhlkosti pudy a rizeni
@@ -98,104 +98,133 @@ public class SoilMoistureMQTTClient {
                     }
 
                     if(payload.equals(Config.REQUEST_GET_STATUS)){
-                        byte[] status;
-                        if(irrigationSystem.hasFault()){
-                            status = (Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes();
-                        }else{
-                            status = (Config.RESPONSE_STATUS + ";" + (irrigationSystem.isActive() ? Config.RESPONSE_IRRIGATION_ON : Config.RESPONSE_IRRIGATION_OFF)).getBytes();
-                        }
-                        response = new MqttMessage(status);
-                        response.setQos(1);
-                        response.setRetained(false);
-                        try {
-                            client.publish(Config.TOPIC_OUT, response);
-                        } catch (MqttException e) {
-                            e.printStackTrace();
-                        } 
-                    }
-
-                    if(payload.equals(Config.REQUEST_START_IRRIGATION)){
-                        if(irrigationSystem.hasFault()){
-                            publishIrrigationFaultMessage(client);
-                            return;
-                        }
-
-                        boolean isActive = irrigationSystem.isActive();
-                        if(isActive){
-                            if(irrigationTask != null && !irrigationTask.isDone()){
-                                irrigationTask.cancel(false);
-                            }
-                        }else{
-                            irrigationSystem.activate();
+                        synchronized(irrigationLock){
+                            byte[] status;
                             if(irrigationSystem.hasFault()){
-                                publishIrrigationFaultMessage(client);
-                                return;
+                                status = (Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes();
+                            }else{
+                                status = (Config.RESPONSE_STATUS + ";" + (irrigationSystem.isActive() ? Config.RESPONSE_IRRIGATION_ON : Config.RESPONSE_IRRIGATION_OFF)).getBytes();
                             }
-                            response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_ON).getBytes());
-                            response.setQos(0);
+                            response = new MqttMessage(status);
+                            response.setQos(1);
                             response.setRetained(false);
                             try {
                                 client.publish(Config.TOPIC_OUT, response);
                             } catch (MqttException e) {
                                 e.printStackTrace();
                             }
-                            
-                            irrigationTask = executorService.schedule(() -> {
-                                irrigationSystem.deactivate();
+                        }  
+                    }
+
+                    if(payload.equals(Config.REQUEST_START_IRRIGATION)){
+                        synchronized(irrigationLock){
+                            if(irrigationSystem.hasFault()){
+                                response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
+                                response.setQos(1);
+                                response.setRetained(false);
+                                try {
+                                    client.publish(Config.TOPIC_OUT, response);
+                                } catch (MqttException e) {
+                                    e.printStackTrace();
+                                }
+                                return;
+                            }
+
+                            boolean isActive = irrigationSystem.isActive();
+                            if(isActive){
+                                if(irrigationTask != null && !irrigationTask.isDone()){
+                                    irrigationTask.cancel(false);
+                                }
+                            }else{
+                                irrigationSystem.activate();
                                 if(irrigationSystem.hasFault()){
-                                    publishIrrigationFaultMessage(client);
+                                    response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
+                                    response.setQos(1);
+                                    response.setRetained(false);
+                                    try {
+                                        client.publish(Config.TOPIC_OUT, response);
+                                    } catch (MqttException e) {
+                                        e.printStackTrace();
+                                    }
                                     return;
                                 }
-                                MqttMessage msg = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
-                                msg.setQos(0);
-                                msg.setRetained(false);
+                                response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_ON).getBytes());
+                                response.setQos(0);
+                                response.setRetained(false);
                                 try {
-                                    client.publish(Config.TOPIC_OUT, msg);
+                                    client.publish(Config.TOPIC_OUT, response);
                                 } catch (MqttException e) {
+                                    e.printStackTrace();
                                 }
-                            }, 30, TimeUnit.SECONDS);
+                                
+                                irrigationTask = executorService.schedule(() -> {
+                                    irrigationSystem.deactivate();
+                                    if(irrigationSystem.hasFault()){
+                                        MqttMessage faultResponse = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
+                                        faultResponse.setQos(1);
+                                        faultResponse.setRetained(false);
+                                        try {
+                                            client.publish(Config.TOPIC_OUT, faultResponse);
+                                        } catch (MqttException e) {
+                                            e.printStackTrace();
+                                        }
+                                        return;
+                                    }
+                                    MqttMessage msg = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
+                                    msg.setQos(0);
+                                    msg.setRetained(false);
+                                    try {
+                                        client.publish(Config.TOPIC_OUT, msg);
+                                    } catch (MqttException e) {
+                                    }
+                                }, 30, TimeUnit.SECONDS);
+                            }
                         }
                     }
 
-                    if(payload.equals("stop-irrigation")){
-                        if(irrigationTask != null && !irrigationTask.isDone()){
-                            irrigationTask.cancel(true);
-                            irrigationTask = null;
-                        }
+                    if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
+                        synchronized(irrigationLock){
+                            if(irrigationTask != null && !irrigationTask.isDone()){
+                                irrigationTask.cancel(false);
+                                irrigationTask = null;
+                            }
+                            if(irrigationSystem.hasFault()){
+                                response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
+                                response.setQos(1);
+                                response.setRetained(false);
+                                try {
+                                    client.publish(Config.TOPIC_OUT, response);
+                                } catch (MqttException e) {
+                                    e.printStackTrace();
+                                }
+                                return;
+                            }
 
-                        if(irrigationSystem.hasFault()){
-                            publishIrrigationFaultMessage(client);
-                            return;
+                            boolean isActive = irrigationSystem.isActive();
+                            if(isActive){
+                                irrigationTask = null;
+                                irrigationSystem.deactivate();
+                                if(irrigationSystem.hasFault()){
+                                    response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
+                                    response.setQos(1);
+                                    response.setRetained(false);
+                                    try {
+                                        client.publish(Config.TOPIC_OUT, response);
+                                    } catch (MqttException e) {
+                                        e.printStackTrace();
+                                    }
+                                    return;
+                                }
+                                response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
+                                response.setQos(0);
+                                response.setRetained(false);
+                                try {
+                                    client.publish(Config.TOPIC_OUT, response);
+                                } catch (MqttException e) {
+                                    e.printStackTrace();
+                                }
+                            }
                         }
-
-                        boolean isActive = irrigationSystem.isActive();
-                        if(isActive){
-                            irrigationSystem.deactivate();
-                        }
-                        if(irrigationSystem.hasFault()){
-                            publishIrrigationFaultMessage(client);
-                            return;
-                        }
-                        response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
-                        response.setQos(1);
-                        response.setRetained(false);
-                        try {
-                            client.publish(Config.TOPIC_OUT, response);
-                        } catch (MqttException e) {
-                            e.printStackTrace();
-                        }
-                    }
-                }
-
-                private void publishIrrigationFaultMessage(MqttClient client) {
-                    MqttMessage response;
-                    response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
-                    response.setQos(1);
-                    response.setRetained(false);
-                    try {
-                        client.publish(Config.TOPIC_OUT, response);
-                    } catch (MqttException e) {
-                        e.printStackTrace();
                     }
                 }
 
