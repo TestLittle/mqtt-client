@@ -156,8 +156,9 @@ public class SoilMoistureMQTTClient {
                             }, 30, TimeUnit.SECONDS);
                         }
                     }
+                    System.out.println(payload);
 
-                    if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
+                    if(payload.equals("stop-irrigation")){
                         System.out.println("STOP CALLED");
                         if(irrigationTask != null && !irrigationTask.isDone()){
                             System.out.println("Trying to cancel task...");
