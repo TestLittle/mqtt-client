@@ -158,6 +158,7 @@ public class SoilMoistureMQTTClient {
                     }
 
                     if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
+                        System.out.println("STOP CALLED");
                         if(irrigationTask != null && !irrigationTask.isDone()){
                             System.out.println("Trying to cancel task...");
                             irrigationTask.cancel(true);
