@@ -119,14 +119,7 @@ public class SoilMoistureMQTTClient {
                     if(payload.equals(Config.REQUEST_START_IRRIGATION)){
                         synchronized(irrigationLock){
                             if(irrigationSystem.hasFault()){
-                                response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
-                                response.setQos(1);
-                                response.setRetained(false);
-                                try {
-                                    client.publish(Config.TOPIC_OUT, response);
-                                } catch (MqttException e) {
-                                    e.printStackTrace();
-                                }
+                                publishIrrigationFaultMessage(client);
                                 return;
                             }
 
@@ -138,14 +131,7 @@ public class SoilMoistureMQTTClient {
                             }else{
                                 irrigationSystem.activate();
                                 if(irrigationSystem.hasFault()){
-                                    response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
-                                    response.setQos(1);
-                                    response.setRetained(false);
-                                    try {
-                                        client.publish(Config.TOPIC_OUT, response);
-                                    } catch (MqttException e) {
-                                        e.printStackTrace();
-                                    }
+                                    publishIrrigationFaultMessage(client);
                                     return;
                                 }
                                 response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_ON).getBytes());
@@ -160,14 +146,7 @@ public class SoilMoistureMQTTClient {
                                 irrigationTask = executorService.schedule(() -> {
                                     irrigationSystem.deactivate();
                                     if(irrigationSystem.hasFault()){
-                                        MqttMessage faultResponse = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
-                                        faultResponse.setQos(1);
-                                        faultResponse.setRetained(false);
-                                        try {
-                                            client.publish(Config.TOPIC_OUT, faultResponse);
-                                        } catch (MqttException e) {
-                                            e.printStackTrace();
-                                        }
+                                        publishIrrigationFaultMessage(client);
                                         return;
                                     }
                                     MqttMessage msg = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
@@ -189,14 +168,7 @@ public class SoilMoistureMQTTClient {
                                 irrigationTask = null;
                             }
                             if(irrigationSystem.hasFault()){
-                                response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
-                                response.setQos(1);
-                                response.setRetained(false);
-                                try {
-                                    client.publish(Config.TOPIC_OUT, response);
-                                } catch (MqttException e) {
-                                    e.printStackTrace();
-                                }
+                                publishIrrigationFaultMessage(client);
                                 return;
                             }
 
@@ -205,14 +177,7 @@ public class SoilMoistureMQTTClient {
                                 irrigationTask = null;
                                 irrigationSystem.deactivate();
                                 if(irrigationSystem.hasFault()){
-                                    response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
-                                    response.setQos(1);
-                                    response.setRetained(false);
-                                    try {
-                                        client.publish(Config.TOPIC_OUT, response);
-                                    } catch (MqttException e) {
-                                        e.printStackTrace();
-                                    }
+                                    publishIrrigationFaultMessage(client);
                                     return;
                                 }
                                 response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
@@ -225,6 +190,18 @@ public class SoilMoistureMQTTClient {
                                 }
                             }
                         }
+                    }
+                }
+
+                private void publishIrrigationFaultMessage(MqttClient client) {
+                    MqttMessage response;
+                    response = new MqttMessage((Config.RESPONSE_FAULT + ";" + FaultType.IRRIGATION_SYSTEM_FAULT).getBytes());
+                    response.setQos(1);
+                    response.setRetained(false);
+                    try {
+                        client.publish(Config.TOPIC_OUT, response);
+                    } catch (MqttException e) {
+                        e.printStackTrace();
                     }
                 }
 
