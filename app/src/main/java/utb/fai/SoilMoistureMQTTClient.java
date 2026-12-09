@@ -171,14 +171,18 @@ public class SoilMoistureMQTTClient {
                         boolean isActive = irrigationSystem.isActive();
                         if(isActive){
                             irrigationSystem.deactivate();
-                            response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
-                            response.setQos(0);
-                            response.setRetained(false);
-                            try {
-                                client.publish(Config.TOPIC_OUT, response);
-                            } catch (MqttException e) {
-                                e.printStackTrace();
-                            }
+                        }
+                        if(irrigationSystem.hasFault()){
+                            publishIrrigationFaultMessage(client);
+                            return;
+                        }
+                        response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
+                        response.setQos(1);
+                        response.setRetained(false);
+                        try {
+                            client.publish(Config.TOPIC_OUT, response);
+                        } catch (MqttException e) {
+                            e.printStackTrace();
                         }
                     }
                 }
