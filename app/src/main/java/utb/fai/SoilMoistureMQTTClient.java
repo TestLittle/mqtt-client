@@ -93,7 +93,9 @@ public class SoilMoistureMQTTClient {
                         response.setQos(0);
                         response.setRetained(false);
                         try {
+                            System.out.println("Before publish: " + payload);
                             client.publish(Config.TOPIC_OUT, response);
+                            System.out.println("After publish: " + payload);
                         } catch (MqttException e) {
                             e.printStackTrace();
                         }
@@ -111,7 +113,9 @@ public class SoilMoistureMQTTClient {
                             response.setQos(1);
                             response.setRetained(false);
                             try {
+                                System.out.println("Before publish: " + payload);
                                 client.publish(Config.TOPIC_OUT, response);
+                                System.out.println("After publish: " + payload);
                             } catch (MqttException e) {
                                 e.printStackTrace();
                             }
@@ -121,20 +125,28 @@ public class SoilMoistureMQTTClient {
                     if(payload.equals(Config.REQUEST_START_IRRIGATION)){
                         synchronized(irrigationLock){
                             if(irrigationSystem.hasFault()){
+                                System.out.println("Before publish: " + payload);
                                 publishIrrigationFaultMessage(client);
+                                System.out.println("After publish: " + payload);
                                 return;
                             }
 
                             boolean isActive = irrigationSystem.isActive();
                             if(isActive){
+                                System.out.println("Before publish: " + payload);
                                 publishIrrigationStatus(client, Config.RESPONSE_IRRIGATION_ON);
+                                System.out.println("After publish: " + payload);
                             }else{
                                 irrigationSystem.activate();
                                 if(irrigationSystem.hasFault()){
+                                    System.out.println("Before publish: " + payload);
                                     publishIrrigationFaultMessage(client);
+                                    System.out.println("After publish: " + payload);
                                     return;
                                 }
+                                System.out.println("Before publish: " + payload);
                                 publishIrrigationStatus(client, Config.RESPONSE_IRRIGATION_ON);
+                                System.out.println("After publish: " + payload);
                             }
 
                             if(irrigationTask != null && !irrigationTask.isDone()){
@@ -151,11 +163,14 @@ public class SoilMoistureMQTTClient {
                                 
                                     irrigationSystem.deactivate();
                                     if(irrigationSystem.hasFault()){
+                                        System.out.println("Before publish: " + payload);
                                         publishIrrigationFaultMessage(client);
+                                        System.out.println("After publish: " + payload);
                                         return;
                                     }
-                                    
+                                    System.out.println("Before publish: " + payload);
                                     publishIrrigationStatus(client, Config.RESPONSE_IRRIGATION_OFF);
+                                    System.out.println("After publish: " + payload);
                                 }
                             }, 30, TimeUnit.SECONDS);
                         }
@@ -165,7 +180,9 @@ public class SoilMoistureMQTTClient {
                         synchronized(irrigationLock){
                             System.out.println("Stop requested, fault: " + irrigationSystem.hasFault() + ", isActive:" + irrigationSystem.isActive());
                             if(irrigationSystem.hasFault()){
+                                System.out.println("Before publish: " + payload);
                                 publishIrrigationFaultMessage(client);
+                                System.out.println("After publish: " + payload);
                                 return;
                             }
 
@@ -181,13 +198,18 @@ public class SoilMoistureMQTTClient {
                             if(isActive){
                                 irrigationSystem.deactivate();
                                 if(irrigationSystem.hasFault()){
+                                    System.out.println("Before publish: " + payload);
                                     publishIrrigationFaultMessage(client);
+                                    System.out.println("After publish: " + payload);
                                     return;
                                 }
                             }
+                            System.out.println("Before publish: " + payload);
                             publishIrrigationStatus(client, Config.RESPONSE_IRRIGATION_OFF);
+                            System.out.println("After publish: " + payload);
                         }
                     }
+                    System.out.println("Callback complete: " + payload);
                 }
 
                 private void publishIrrigationStatus(MqttClient client, String irrigationStatus) {
