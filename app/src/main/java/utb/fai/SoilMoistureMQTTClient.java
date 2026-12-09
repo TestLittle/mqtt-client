@@ -128,6 +128,15 @@ public class SoilMoistureMQTTClient {
                                 if(irrigationTask != null && !irrigationTask.isDone()){
                                     irrigationTask.cancel(false);
                                 }
+                                
+                                response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_ON).getBytes());
+                                response.setQos(0);
+                                response.setRetained(false);
+                                try {
+                                    client.publish(Config.TOPIC_OUT, response);
+                                } catch (MqttException e) {
+                                    e.printStackTrace();
+                                }
                             }else{
                                 irrigationSystem.activate();
                                 if(irrigationSystem.hasFault()){
