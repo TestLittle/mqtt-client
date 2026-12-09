@@ -81,6 +81,7 @@ public class SoilMoistureMQTTClient {
                 public void messageArrived(String topic, MqttMessage message){
                     MqttMessage response;
                     String payload = new String(message.getPayload());
+                    System.out.println("Received: Topic=" + topic + ", Payload="+payload);
                     
                     if(payload.equals(Config.REQUEST_GET_HUMIDITY)){
                         float humidityValue = humiditySensor.readRAWValue();
@@ -162,6 +163,7 @@ public class SoilMoistureMQTTClient {
 
                     if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
                         synchronized(irrigationLock){
+                            System.out.println("Stop requested, fault: " + irrigationSystem.hasFault() + ", isActive:" + irrigationSystem.isActive());
                             if(irrigationSystem.hasFault()){
                                 publishIrrigationFaultMessage(client);
                                 return;
@@ -194,6 +196,7 @@ public class SoilMoistureMQTTClient {
                     response.setQos(0);
                     response.setRetained(false);
                     try {
+                        System.out.println("Status: " + irrigationStatus);
                         client.publish(Config.TOPIC_OUT, response);
                     } catch (MqttException e) {
                         e.printStackTrace();
