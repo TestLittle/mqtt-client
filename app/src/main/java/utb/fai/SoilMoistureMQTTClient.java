@@ -33,6 +33,7 @@ public class SoilMoistureMQTTClient {
     private ScheduledExecutorService executorService;
     private Future<?> irrigationTask;
     private final Object irrigationLock = new Object();
+    private long irrigationIndex = 0;
 
     /**
      * Vytvori instacni tridy MQTT klienta pro mereni vhlkosti pudy a rizeni
@@ -128,29 +129,15 @@ public class SoilMoistureMQTTClient {
                                 if(irrigationTask != null && !irrigationTask.isDone()){
                                     irrigationTask.cancel(false);
                                 }
-                                
-                                response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_ON).getBytes());
-                                response.setQos(0);
-                                response.setRetained(false);
-                                try {
-                                    client.publish(Config.TOPIC_OUT, response);
-                                } catch (MqttException e) {
-                                    e.printStackTrace();
-                                }
+
+                                publishIrrigationStatus(client, Config.RESPONSE_IRRIGATION_ON);
                             }else{
                                 irrigationSystem.activate();
                                 if(irrigationSystem.hasFault()){
                                     publishIrrigationFaultMessage(client);
                                     return;
                                 }
-                                response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_ON).getBytes());
-                                response.setQos(0);
-                                response.setRetained(false);
-                                try {
-                                    client.publish(Config.TOPIC_OUT, response);
-                                } catch (MqttException e) {
-                                    e.printStackTrace();
-                                }
+                                publishIrrigationStatus(client, Config.RESPONSE_IRRIGATION_ON);
                                 
                                 irrigationTask = executorService.schedule(() -> {
                                     irrigationSystem.deactivate();
@@ -158,13 +145,7 @@ public class SoilMoistureMQTTClient {
                                         publishIrrigationFaultMessage(client);
                                         return;
                                     }
-                                    MqttMessage msg = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
-                                    msg.setQos(0);
-                                    msg.setRetained(false);
-                                    try {
-                                        client.publish(Config.TOPIC_OUT, msg);
-                                    } catch (MqttException e) {
-                                    }
+                                    publishIrrigationStatus(client, Config.RESPONSE_IRRIGATION_OFF);
                                 }, 30, TimeUnit.SECONDS);
                             }
                         }
@@ -189,16 +170,21 @@ public class SoilMoistureMQTTClient {
                                     publishIrrigationFaultMessage(client);
                                     return;
                                 }
-                                response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
-                                response.setQos(0);
-                                response.setRetained(false);
-                                try {
-                                    client.publish(Config.TOPIC_OUT, response);
-                                } catch (MqttException e) {
-                                    e.printStackTrace();
-                                }
+                                publishIrrigationStatus(client, Config.RESPONSE_IRRIGATION_OFF);
                             }
                         }
+                    }
+                }
+
+                private void publishIrrigationStatus(MqttClient client, String irrigationStatus) {
+                    MqttMessage response;
+                    response = new MqttMessage((Config.RESPONSE_STATUS + ";" + irrigationStatus).getBytes());
+                    response.setQos(0);
+                    response.setRetained(false);
+                    try {
+                        client.publish(Config.TOPIC_OUT, response);
+                    } catch (MqttException e) {
+                        e.printStackTrace();
                     }
                 }
 
