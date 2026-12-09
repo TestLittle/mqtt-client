@@ -140,29 +140,40 @@ public class SoilMoistureMQTTClient {
                                 irrigationTask.cancel(false);
                             }
 
+                            long index = ++irrigationIndex;
+
                             irrigationTask = executorService.schedule(() -> {
-                                irrigationSystem.deactivate();
-                                if(irrigationSystem.hasFault()){
-                                    publishIrrigationFaultMessage(client);
-                                    return;
+                                synchronized(irrigationLock){
+                                    if(index != irrigationIndex){
+                                        return;
+                                    }
+                                
+                                    irrigationSystem.deactivate();
+                                    if(irrigationSystem.hasFault()){
+                                        publishIrrigationFaultMessage(client);
+                                        return;
+                                    }
+                                    
+                                    publishIrrigationStatus(client, Config.RESPONSE_IRRIGATION_OFF);
                                 }
-                                publishIrrigationStatus(client, Config.RESPONSE_IRRIGATION_OFF);
                             }, 30, TimeUnit.SECONDS);
                         }
                     }
 
                     if(payload.equals(Config.REQUEST_STOP_IRRIGATION)){
                         synchronized(irrigationLock){
+                            if(irrigationSystem.hasFault()){
+                                publishIrrigationFaultMessage(client);
+                                return;
+                            }
+
+                            irrigationIndex++;
+                            
                             if(irrigationTask != null && !irrigationTask.isDone()){
                                 irrigationTask.cancel(false);    
                             }
                             
                             irrigationTask = null;
-
-                            if(irrigationSystem.hasFault()){
-                                publishIrrigationFaultMessage(client);
-                                return;
-                            }
 
                             boolean isActive = irrigationSystem.isActive();
                             if(isActive){
