@@ -156,16 +156,12 @@ public class SoilMoistureMQTTClient {
                             }, 30, TimeUnit.SECONDS);
                         }
                     }
-                    System.out.println(payload);
 
                     if(payload.equals("stop-irrigation")){
-                        System.out.println("STOP CALLED");
                         if(irrigationTask != null && !irrigationTask.isDone()){
-                            System.out.println("Trying to cancel task...");
                             irrigationTask.cancel(true);
                             irrigationTask = null;
                         }
-                        System.out.println("Task cancelled");
 
                         if(irrigationSystem.hasFault()){
                             publishIrrigationFaultMessage(client);
@@ -173,14 +169,8 @@ public class SoilMoistureMQTTClient {
                         }
 
                         boolean isActive = irrigationSystem.isActive();
-                        System.out.println("Deactivate: " + isActive);
                         if(isActive){
                             irrigationSystem.deactivate();
-                            System.out.println("Deactivated: " + isActive);
-                            if(irrigationSystem.hasFault()){
-                                publishIrrigationFaultMessage(client);
-                                return;
-                            }
                             response = new MqttMessage((Config.RESPONSE_STATUS + ";" + Config.RESPONSE_IRRIGATION_OFF).getBytes());
                             response.setQos(0);
                             response.setRetained(false);
